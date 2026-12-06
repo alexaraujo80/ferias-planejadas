@@ -1,9 +1,9 @@
 // Termos de Uso do Férias Planejadas.
 // PREENCHA os dados abaixo antes de publicar. Campos vazios aparecem destacados na página.
 export const LEGAL = {
-  responsavel: "",   // nome completo ou razão social de quem oferece o serviço
-  documento: "",     // CPF ou CNPJ
-  email: "",         // e-mail de contato e suporte
+  responsavel: "ALEX SILVA ARAUJO",   // nome completo ou razão social de quem oferece o serviço
+  documento: "04496131609",     // CPF ou CNPJ
+  email: "feriasplanejadas@integrabisolucoes.com",         // e-mail de contato e suporte
   site: "www.feriasplanejadas.com.br",
 };
 export const TERMOS_ATUALIZACAO = "24/11/2026";
