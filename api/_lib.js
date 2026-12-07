@@ -8,6 +8,10 @@ export const PLAN_KEYS = {
   viajante_anual: ["viajante", "year"],
   familia_mensal: ["familia", "month"],
   familia_anual: ["familia", "year"],
+  organizador_mensal: ["organizador", "month"],
+  organizador_anual: ["organizador", "year"],
+  agencia_mensal: ["agencia", "month"],
+  agencia_anual: ["agencia", "year"],
 };
 
 export class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }

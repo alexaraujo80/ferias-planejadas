@@ -1,7 +1,7 @@
 // POST /api/webhook — avisos do Stripe. É a ÚNICA forma de o plano de uma conta mudar.
 import { getStripe, getAdmin, json, wrap, HttpError, PLAN_KEYS } from "./_lib.js";
 
-const PAID = ["viajante", "familia"];
+const PAID = ["viajante", "familia", "organizador", "agencia"];
 const iso = (sec) => (sec ? new Date(sec * 1000).toISOString() : null);
 
 async function syncSubscription(admin, sub, created, userHint) {
