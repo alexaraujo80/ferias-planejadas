@@ -31,7 +31,7 @@ npm run dev
 1. Crie um projeto em <https://supabase.com> (o plano gratuito atende ao uso pessoal).
 2. Em **SQL Editor → New query**, cole o conteúdo de `supabase/schema.sql` e clique em **Run**. O script pode ser executado de novo sem perder dados.
 3. Em **Authentication → URL Configuration**:
-   - **Site URL**: o endereço da Vercel, por exemplo `https://ferias-planejadas.vercel.app`.
+   - **Site URL**: o endereço da Vercel, por exemplo `https://www.feriasplanejadas.com.br`.
    - **Redirect URLs**: o mesmo endereço e `http://localhost:5173` para desenvolvimento.
 4. Em **Authentication → Providers → Email**, mantenha a confirmação de e-mail ativada (recomendado).
 5. Em **Project Settings → API**, copie a **Project URL** e a chave **anon / publishable**.
@@ -73,6 +73,92 @@ Crie a conta na tela de entrada e confirme o e-mail. Se você já usava o app sa
 | 12 | Publicar na Vercel a partir do GitHub | Pronto para publicar (passos acima) |
 | 13 | Credenciais e dados protegidos | Chave pública + RLS forçada; sem segredos no código |
 
+## Módulo Organizador de Excursões (Fase 1)
+
+Área **Agência e excursões** no menu. Para organizadores de excursões e agências: cotações de veículo e hospedagem, outros custos, ponto de equilíbrio, lucro por lotação, simulador e sugestão de veículo, com equipe e papéis.
+
+| Item | Onde |
+| --- | --- |
+| Banco, RLS e funções | `supabase/005_organizador.sql` |
+| Telas | `src/modulos/organizador/` (`OrganizadorPage.jsx`, `Excursao.jsx`) |
+| Cálculos (funções puras) | `src/modulos/organizador/lib/calculos.js`, testes com `npm test` |
+| Acesso ao Supabase | `src/modulos/organizador/lib/dados.js` |
+| Componentes base compartilhados | `src/components/ui.jsx`, `src/lib/format.js` |
+
+**Papéis.** Titular (dono): vê e altera tudo. Vendedor: vê excursões e embarques, **não** vê cotações, custos nem lucro. Só leitura: consulta. Quem vê o quê é garantido pela RLS no banco.
+
+**Planos.** A agência usa o plano do titular. Toda agência nova tem 14 dias do plano Agência, sem cartão. Depois:
+
+| Plano | Excursões ativas | Equipe | Vendas |
+| --- | --- | --- | --- |
+| Gratuito / Viajante / Família | 1 (só em planejamento) | só o titular | não |
+| Organizador | 5 | 2 pessoas | sim |
+| Agência | ilimitadas | 5 pessoas | sim |
+
+Os planos Organizador e Agência incluem tudo do Família.
+
+### Fase 2: viajantes, vendas e exportação
+
+- **Aba Viajantes** (CRM): base de viajantes da agência, busca por nome, CPF ou telefone, histórico de viagens, clientes recorrentes e cadastros incompletos para o seguro. Consentimento LGPD obrigatório no cadastro; o titular pode apagar os dados pessoais de quem pedir (as vendas ficam no histórico como “Viajante removido”).
+- **Aba Passageiros e vendas** (em cada excursão): venda com valor, desconto, embarque, poltrona e parcelas (carnê da agência: entrada + parcelas mensais); pagamentos manuais (Pix, dinheiro, cartão, transferência); baixa automática das parcelas; inadimplência; cancelamento e reembolso; cobrança pronta pelo WhatsApp.
+- **Exportar**: Excel para a seguradora (aba “Seguradora” + lista completa), CSV (separado por “;”, abre no Excel) e lista de embarque em PDF por ponto de embarque, com caixa de presença.
+- O status da venda (reservado, sinal pago, quitado, cancelado, reembolsado) e o valor pago são calculados pelo banco. O ponto de equilíbrio passa a usar as passagens vendidas de verdade.
+- O vendedor cadastra viajantes e registra vendas e pagamentos; só o titular exclui.
+- Arquivos: `supabase/006_organizador_vendas.sql`, `src/modulos/organizador/Vendas.jsx`, `Viajantes.jsx`, `lib/vendas.js`, `lib/exportar.js`.
+
+### Fase 3: pagamentos online (Stripe Connect) e painel financeiro
+
+- **Conta Stripe da agência**: em *Agência > Pagamentos online*, o titular clica em “Conectar conta Stripe” e faz o cadastro no próprio Stripe (CPF ou CNPJ, banco, documento). A conta é da agência, com painel completo do Stripe: o dinheiro cai direto nela e as taxas do Stripe são descontadas lá. O Férias Planejadas não cobra taxa sobre as vendas.
+- **Link de pagamento** (na venda): parcelas em atraso, uma parcela, o saldo ou outro valor. O endereço `/pagar/<código>` não expira: a cada abertura o servidor cria um checkout novo no Stripe da agência com o valor ainda devido (Pix e/ou cartão, conforme a conta e a escolha da agência). Mensagem pronta para o WhatsApp.
+- **Baixa automática**: o webhook das contas conectadas registra o pagamento (origem “Stripe”), dá baixa nas parcelas e atualiza o status. Reembolsos feitos no painel do Stripe também são registrados. Pagamento a mais (dois links pagos juntos) aparece como crédito a devolver.
+- **Aba Financeiro**: total vendido, recebido, a receber, em atraso, próximos 30 dias; para o titular, custo total, lucro projetado, resultado em caixa e lucro com lotação total por excursão; quem está devendo (com cobrança pelo WhatsApp); recebido por mês e por forma de pagamento.
+- O Stripe não oferece parcelamento no cartão no Brasil: cada parcela do carnê tem o próprio link.
+- Arquivos: `supabase/007_organizador_pagamentos.sql`, `api/organizador/` (`stripe.js`, `pagar.js`, `webhook.js`, `_logica.js`), `src/modulos/organizador/PagamentosOnline.jsx`, `Financeiro.jsx`.
+
+**Ativar a Fase 3 (uma vez):**
+1. Supabase → SQL Editor: execute `supabase/007_organizador_pagamentos.sql`.
+2. Stripe → **Connect**: ative o Connect na sua conta (modelo “plataforma” / SaaS, contas conectadas com painel completo do Stripe). Em *Connect > Configurações > Marca*, preencha nome, ícone e cor do Férias Planejadas: eles aparecem no cadastro das agências.
+3. Stripe → **Desenvolvedores > Webhooks > Adicionar destino**: escolha **Contas conectadas**, endereço `https://www.feriasplanejadas.com.br/api/organizador/webhook`, eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `refund.created`, `refund.updated` e `account.updated`.
+4. Vercel → Settings → Environment Variables: crie `STRIPE_CONNECT_WEBHOOK_SECRET` com o segredo (whsec_…) desse destino. É diferente do `STRIPE_WEBHOOK_SECRET` das assinaturas. Depois, faça um novo deploy.
+5. Teste: conecte a sua própria agência, gere um link de “Outro valor” de R$ 1,00 e pague com Pix. A venda deve receber a baixa em segundos.
+
+### Fase 4: checklist, alertas de decisão e página pública
+
+- **Checklist “pronta para viajar”** (aba Checklist): modelo com fretamento autorizado, Licença de Viagem e lista de passageiros com o motorista, motoristas, hotel, rooming list, seguro, cadastros, autorização de menores, pagamentos, roteiro e lista de embarque. Itens automáticos conferidos pelo app (veículo/hotel fechados, cadastros completos, menores, quitação). Situação: pendente, ok, não se aplica; % concluído; itens próprios; “Salvar como modelo” para as próximas excursões.
+- **Alertas de decisão** (no topo da excursão e contados na lista): fechar veículo e hotel pelas suas regras (% do ponto de equilíbrio ou dias antes), cotação vencendo, prazo do sinal ao fornecedor, veículo mais vantajoso com as vendas atuais, preço que não cobre o custo, quitação, atrasos, reservas da página vencendo e checklist atrasado. Cada alerta pode ser ocultado por 3 dias.
+- **Página pública** (aba Página pública, só o titular): `/e/<agência>/<excursão>`, gerada no servidor (com prévia no WhatsApp), fotos, roteiro, embarques, preço, vagas e formulário de reserva com consentimento LGPD. Com o Stripe conectado e sinal definido, o viajante vai direto para o pagamento do sinal; sem pagamento no prazo (padrão 48 h), a vaga é liberada sozinha. Sem Stripe, a reserva chega como “Reservado” para a agência combinar o pagamento.
+- Fotos: bucket público `excursao-fotos` no Supabase Storage (criado pelo script), até 10 por excursão, reduzidas no aparelho antes do envio.
+- Arquivos: `supabase/008_organizador_checklist_pagina.sql`, `api/organizador/_excursao.js` e `_pagina.js`, `src/modulos/organizador/Checklist.jsx`, `PaginaPublica.jsx`, `lib/alertas.js`, `lib/checklist.js`.
+
+**Ativar a Fase 4:** execute `supabase/008_organizador_checklist_pagina.sql` no SQL Editor e publique. Não há variável nova.
+
+### Fase 5: operação da viagem, portal do viajante e painel
+
+- **Assentos** (Passageiros e vendas > Assentos): mapa do veículo (2+2, 2+1 ou 1+1). Toque numa poltrona ocupada e depois numa livre para mover, ou noutra ocupada para trocar. “Distribuir” coloca quem está sem poltrona, com a família lado a lado. Opção do titular: o viajante escolhe a poltrona pelo portal.
+- **Quartos e rooming list** (> Quartos): sugestão de quartos pelo tipo do hotel escolhido, distribuição automática mantendo responsável e menores juntos, ajuste manual e rooming list em PDF e Excel.
+- **Embarque** (> Embarque): lista por ponto de embarque com contador, marcação de presença, leitura do QR code pela câmera do celular (Chrome no Android) ou digitação do código. Avisa quando quem embarca ainda tem saldo.
+- **Lista de espera** (> Espera): quando a excursão lota, a página pública troca o formulário de reserva pela lista de espera. Aviso de vaga aberta, mensagem pronta para o WhatsApp e botão “Vender” que já cadastra a pessoa.
+- **Portal do viajante** `/v/<código>` (sem login, link pessoal de cada venda): contagem regressiva, QR code de embarque, poltrona, quarto e colegas de quarto, parcelas com botão Pagar (Stripe), escolha de poltrona, complemento de dados (CPF, RG, emergência, cuidados), roteiro e, depois da viagem, a pesquisa de satisfação (0 a 10) com a opção de receber novidades.
+- **Detalhe da venda:** mensagens prontas para o WhatsApp (confirmação, portal, roteiro, lembrete de embarque, cobrança, pesquisa), link do portal, **contrato em PDF** e **recibo em PDF** de cada pagamento. As cláusulas ficam em Agência > Cláusulas do contrato (o texto inicial deve ser revisado por um advogado).
+- **Duplicar excursão** (titular): copia roteiro, preço, embarques, cotações em aberto, custos, checklist zerado e fotos, ajustando as datas.
+- **Painel** (titular): ocupação média, lucro projetado, % de clientes que voltaram, NPS, destinos que mais dão lucro, ocupação por excursão, clientes que mais viajam e comentários das pesquisas.
+- **Viajantes:** filtro “Aceitam novidades”, divulgação de uma excursão por WhatsApp para essa lista e exportação dos contatos em CSV.
+- Servidor: as páginas públicas (pagamento, excursão e portal) ficam numa única função, `api/organizador/publico.js`, para caber no limite de 12 funções do plano Hobby da Vercel (o projeto usa 10).
+- Arquivos: `supabase/009_organizador_diferenciais.sql`, `api/organizador/publico.js`, `_portal.js`, `_pagar.js`, `_excursao.js`, `src/modulos/organizador/Operacao.jsx`, `Painel.jsx`, `lib/assentos.js`, `lib/mensagens.js`, `lib/documentos.js`, `lib/painel.js`.
+
+**Ativar a Fase 5:** execute `supabase/009_organizador_diferenciais.sql` no SQL Editor e publique. O `vercel.json` já traz as novas rotas (`/v/...`) e libera a câmera para a leitura do QR code. Não há variável nova.
+
+### Ativar (uma vez)
+
+1. **Supabase → SQL Editor:** execute, nesta ordem, `supabase/005_organizador.sql`, `006_organizador_vendas.sql`, `007_organizador_pagamentos.sql` `008_organizador_checklist_pagina.sql` e `009_organizador_diferenciais.sql` (depois dos scripts 1 a 4). Podem ser executados de novo sem perder dados.
+2. **Stripe → Catálogo de produtos:** crie os produtos **Organizador** e **Agência**, cada um com dois preços recorrentes e estas *lookup keys*:
+   - `organizador_mensal` (R$ 59,90/mês) e `organizador_anual` (R$ 599/ano)
+   - `agencia_mensal` (R$ 129,90/mês) e `agencia_anual` (R$ 1.299/ano)
+3. **Stripe → Portal do cliente → Produtos:** inclua Organizador e Agência na lista de planos entre os quais o cliente pode trocar.
+4. Publique (GitHub → Vercel). O webhook já reconhece os novos planos.
+
+Convites para a equipe usam links `https://SEU-DOMINIO/?convite_agencia=…`, válidos por 7 dias e de uso único.
+
 ## Limitações desta versão
 
 - Anexos são links. Envio de arquivos exige Supabase Storage com bucket privado (planejado).
@@ -113,7 +199,7 @@ O plano anual equivale a 10 meses (2 meses grátis). Toda conta nova recebe **14
    Para mudar um preço depois, crie o novo preço e **transfira a lookup key** para ele. A página de planos atualiza sozinha.
 3. **Métodos de pagamento:** em **Configurações → Pagamentos → Métodos de pagamento**, ative Cartões, Boleto e Pix.
 4. **Portal do cliente:** em **Configurações → Billing → Portal do cliente**, ative cancelamento de assinatura, atualização da forma de pagamento, histórico de faturas e **troca de plano** entre os quatro preços acima.
-5. **Webhook:** em **Desenvolvedores → Webhooks → Adicionar destino**, use `https://SEU-APP.vercel.app/api/webhook` e selecione os eventos:
+5. **Webhook:** em **Desenvolvedores → Webhooks → Adicionar destino**, use `https://www.feriasplanejadas.com.br/api/webhook` e selecione os eventos:
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`.
 6. **Variáveis na Vercel** (Settings → Environment Variables), **sem** o prefixo `VITE_`:
 
@@ -190,7 +276,7 @@ Em cada dia do Roteiro aparecem os horários aproximados de maré alta e baixa d
 1. Em console.cloud.google.com, crie um projeto (ex.: `ferias-planejadas`) e ative o faturamento.
 2. Em **APIs e serviços → Biblioteca**, ative **Maps Embed API** e **Routes API**.
 3. Em **APIs e serviços → Credenciais**, crie duas chaves:
-   - **Chave do mapa (navegador):** restrição de aplicativo **Sites** com `https://ferias-planejadas1.vercel.app/*` (e `http://localhost:5173/*` para testes); restrição de API: somente **Maps Embed API**. Na Vercel: `VITE_GOOGLE_MAPS_EMBED_KEY`.
+   - **Chave do mapa (navegador):** restrição de aplicativo **Sites** com `https://www.feriasplanejadas.com.br/*` (e `http://localhost:5173/*` para testes); restrição de API: somente **Maps Embed API**. Na Vercel: `VITE_GOOGLE_MAPS_EMBED_KEY`.
    - **Chave do servidor:** restrição de API: somente **Routes API**. Na Vercel: `GOOGLE_MAPS_SERVER_KEY` (sem `VITE_`).
 4. Em **Faturamento → Orçamentos e alertas**, crie um alerta (ex.: R$ 10).
 5. Opcional: em **APIs e serviços → Routes API → Cotas**, limite as requisições por dia (ex.: 300) para travar o custo máximo.
@@ -213,6 +299,10 @@ Quem acessa o endereço sem estar logado vê a apresentação do app (`src/compo
 
 - **Compartilhamento do link:** `index.html` tem título, descrição e a imagem `public/og-image.png`, usados por WhatsApp, Instagram e Facebook ao exibir o link. Se o domínio mudar, atualize o endereço em `og:image`.
 - **Anúncios:** use o endereço principal do app como destino.
+
+## Termos de Uso e Política de Privacidade
+
+Páginas públicas em `/termos` e `/privacidade`, com os textos em `src/legal/termos.js` e `src/legal/privacidade.js`. Termos: página pública em `/termos` (`src/components/Terms.jsx`), com o texto em `src/legal/termos.js`. **Antes de divulgar, preencha em `LEGAL`** o responsável (nome ou razão social), o CPF/CNPJ e o e-mail de contato; enquanto vazios, aparecem destacados na página. Ao registrar o domínio, troque também `site`. O link aparece no rodapé da apresentação, na tela de cadastro e em Configurações. Use `https://SEU-DOMINIO/termos` e `https://SEU-DOMINIO/privacidade` no Portal do Cliente do Stripe. Os dados do responsável (`LEGAL`) valem para os dois documentos.
 
 ## Próximos passos (Fase 3)
 

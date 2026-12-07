@@ -62,6 +62,7 @@ export default function Auth({ supabase, recovery, onRecovered, initialMode = "e
             {busy ? "Aguarde…" : { entrar: "Entrar", criar: "Criar conta", recuperar: "Enviar link", nova: "Salvar nova senha" }[m]}
           </button>
         </form>
+        {m === "criar" && <p className="muted" style={{ fontSize: 12.5, margin: "12px 0 0", textAlign: "center" }}>Ao criar a conta, você concorda com os <a href="/termos" target="_blank" rel="noreferrer" style={{ color: "#167D9A", fontWeight: 600 }}>Termos de Uso</a> e com a <a href="/privacidade" target="_blank" rel="noreferrer" style={{ color: "#167D9A", fontWeight: 600 }}>Política de Privacidade</a>.</p>}
         {m !== "nova" && <div className="auth-links">
           {m === "entrar" ? <><button onClick={() => go("criar")}>Criar conta</button><button onClick={() => go("recuperar")}>Esqueci a senha</button></> : <button onClick={() => go("entrar")}>Voltar para entrar</button>}
         </div>}

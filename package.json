@@ -1,7 +1,7 @@
 {
   "name": "ferias-planejadas",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.6.0",
   "type": "module",
   "description": "Planejamento, cotações e controle financeiro de viagens de férias",
   "engines": {
@@ -10,15 +10,20 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test src/modulos/organizador/lib/*.test.js api/organizador/*.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "0.383.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^3.11.0",
-    "stripe": "^17.7.0"
+    "stripe": "^17.7.0",
+    "write-excel-file": "^4.1.8"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",

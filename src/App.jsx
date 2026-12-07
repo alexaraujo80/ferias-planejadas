@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from "react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, AreaChart, Area } from "recharts";
 import {
   LayoutDashboard, Plane, Wallet, FileText, CalendarClock, MapPin, Receipt, BarChart3, Settings, Plus, Trash2, Pencil,
   Copy, Archive, ArchiveRestore, Check, X, Star, AlertTriangle, Search, Download, Printer, Sun, Info, Award, Menu,
   Users, CheckCircle2, Upload, ExternalLink, ChevronLeft, ChevronRight, Database, Eye, Heart,
-  Gift, Utensils, Ticket, Umbrella, Landmark, Car, Building2, Paperclip, Calculator, Coins, ArrowRight, Crown, Lock, Ship, Anchor, Waves, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Droplets, Navigation, Route, Footprints, Map as MapIcon, Smartphone,
+  Gift, Bus, Utensils, Ticket, Umbrella, Landmark, Car, Building2, Paperclip, Calculator, Coins, ArrowRight, Crown, Lock, Ship, Anchor, Waves, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Droplets, Navigation, Route, Footprints, Map as MapIcon, Smartphone,
 } from "lucide-react";
 import { api } from "./lib/billing";
 import { getTides, getWeather } from "./lib/tides";
@@ -15,6 +15,11 @@ import { cloudEnabled, supabase } from "./lib/supabase";
 import { createCloudStore, createLocalStore, readBrowserBackup, clearDeviceCache } from "./lib/storage";
 import Auth from "./components/Auth";
 import Landing from "./components/Landing";
+import Terms from "./components/Terms";
+// Módulo Organizador de Excursões: carregado só quando a pessoa abre a área da agência.
+const OrganizadorPage = lazy(() => import("./modulos/organizador/OrganizadorPage"));
+import { pad, uid, r2, num, sum, avg, BRL, brl, brlPlain, fpct, pct, fdate, todayISO, dayNum, fromDayNum, addDays, diffDays } from "./lib/format";
+import { Fld, Inp, Sel, Ta, Money, Modal, Prog, Empty, ChartEmpty, tipStyle, Toggle } from "./components/ui";
 
 /* =====================================================================
    FÉRIAS PLANEJADAS — MVP
@@ -23,23 +28,6 @@ import Landing from "./components/Landing";
    ===================================================================== */
 
 // ---------- Utilitários ----------
-const pad = (n) => String(n).padStart(2, "0");
-const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100; // arredondamento explícito: 2 casas, meio para cima
-const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
-const sum = (arr, f) => r2(arr.reduce((a, x) => a + (num(f(x)) || 0), 0));
-const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const brl = (n) => BRL.format(r2(n));
-const brlPlain = (n) => r2(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fpct = (n) => `${(Math.round((n || 0) * 10) / 10).toLocaleString("pt-BR")}%`;
-const pct = (a, b) => (b ? (a / b) * 100 : 0);
-const fdate = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
-const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const dayNum = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
-const fromDayNum = (n) => { const d = new Date(n * 86400000); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; };
-const addDays = (iso, n) => fromDayNum(dayNum(iso) + n);
-const diffDays = (a, b) => dayNum(b) - dayNum(a);
 const addMonths = (iso, k) => {
   const [y, m, d] = iso.split("-").map(Number);
   const base = new Date(Date.UTC(y, m - 1 + k, 1));
@@ -386,50 +374,13 @@ function buildDemo() {
 
 
 // ---------- Componentes base ----------
-const Fld = ({ label, hint, err, full, children }) => (
-  <div className={`fld ${full ? "full" : ""}`}>
-    <label><span className="lb">{label}</span>{children}</label>
-    {err ? <div className="err">{err}</div> : hint ? <div className="hint">{hint}</div> : null}
-  </div>
-);
-const Inp = ({ value, onChange, type = "text", ...p }) => <input className="inp" type={type} value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...p} />;
-const Sel = ({ value, onChange, opts, ...p }) => (
-  <select className="sel" value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...p}>
-    {opts.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>))}
-  </select>
-);
 const CatSel = ({ value, onChange, ...p }) => (
   <select className="sel" value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...p}>
     {value && !CATS.includes(value) && <option value={value}>{value}</option>}
     {CAT_GROUPS.map(([g, cs]) => <optgroup key={g} label={g}>{cs.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>)}
   </select>
 );
-const Ta = ({ value, onChange, ...p }) => <textarea className="ta" value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...p} />;
-const Money = React.forwardRef(function Money({ value, onChange, placeholder = "R$ 0,00", className = "inp", ...p }, ref) {
-  const display = value === "" || value == null ? "" : BRL.format(Number(value));
-  return <input ref={ref} className={className} inputMode="numeric" value={display} placeholder={placeholder} {...p}
-    onChange={(e) => { const d = e.target.value.replace(/\D/g, ""); onChange(d ? Number(d) / 100 : ""); }} />;
-});
-function Modal({ title, onClose, children, footer, wide }) {
-  useEffect(() => { const h = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
-  return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-h"><h2 className="serif">{title}</h2><button className="ib" onClick={onClose} aria-label="Fechar"><X size={18} /></button></div>
-        <div className="modal-b">{children}</div>
-        {footer && <div className="modal-f">{footer}</div>}
-      </div>
-    </div>
-  );
-}
-const Prog = ({ value, color = "var(--ocean)" }) => <div className="prog"><div style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: color }} /></div>;
-const Empty = ({ icon: I = Info, title, text, children }) => (
-  <div className="empty"><div className="ic"><I size={26} /></div><h3 className="serif">{title}</h3><p className="muted" style={{ margin: "0 0 18px" }}>{text}</p><div className="row" style={{ justifyContent: "center" }}>{children}</div></div>
-);
 const PayBadge = ({ p }) => { const s = effStatus(p); const cls = { pago: "b-green", atrasado: "b-red", pendente: "b-orange", previsto: "b-blue", cancelado: "" }[s]; return <span className={`badge ${cls}`}>{PAY_LABEL[s]}</span>; };
-const ChartEmpty = ({ text }) => <div style={{ height: 220, display: "grid", placeItems: "center", textAlign: "center" }} className="muted"><div><BarChart3 size={22} style={{ opacity: 0.5 }} /><div style={{ fontSize: 13, marginTop: 6, maxWidth: 260 }}>{text}</div></div></div>;
-const tipStyle = { borderRadius: 10, border: "1px solid #E3EBEE", fontSize: 12.5, fontFamily: "Figtree, sans-serif" };
-const Toggle = ({ checked, onChange, label }) => <label className="pill-tog"><input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
 const Stars = ({ n }) => (num(n) ? <span style={{ color: "#E8A23A", letterSpacing: 1 }}>{"★".repeat(num(n))}<span style={{ color: "#D8E3E6" }}>{"★".repeat(5 - num(n))}</span></span> : <span className="na">não informado</span>);
 
 // ---------- App ----------
@@ -443,13 +394,14 @@ const NAV = [
   { k: "beneficios", l: "Benefícios e fidelidade", i: Gift },
   { k: "despesas", l: "Despesas da viagem", i: Receipt },
   { k: "balanco", l: "Relatórios e balanço", i: BarChart3 },
+  { k: "agencia", l: "Agência e excursões", i: Bus },
   { k: "planos", l: "Planos", i: Crown },
   { k: "config", l: "Configurações", i: Settings },
 ];
 const SUBTITLE = {
   dashboard: "Visão consolidada da viagem ativa", viagens: "Crie, duplique e arquive viagens", planejamento: "Previsto, contratado e pago por item",
   cotacoes: "Propostas das agências e ranking de custo-benefício", pagamentos: "Cronograma de parcelas e obrigações", roteiro: "Atividades organizadas dia a dia",
-  despesas: "Registro rápido dos gastos", beneficios: "Clubes de desconto, pontos e milhas", balanco: "Planejado versus realizado", planos: "Escolha o plano ideal para as suas viagens", config: "Dados, exportações e demonstração",
+  despesas: "Registro rápido dos gastos", beneficios: "Clubes de desconto, pontos e milhas", balanco: "Planejado versus realizado", agencia: "Cotações, ponto de equilíbrio e equipe da sua agência", planos: "Escolha o plano ideal para as suas viagens", config: "Dados, exportações e demonstração",
 };
 
 function AppInner({ store, account, onSignOut, me = "local" }) {
@@ -462,7 +414,14 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
   const [s, setS] = useState(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [persist, setPersist] = useState("idle");
-  const [page, setPage] = useState("dashboard");
+  const [page, setPage] = useState(() => {
+    try {
+      // Volta do cadastro no Stripe (Connect) da agência: abre a área da agência na configuração.
+      const st = new URLSearchParams(window.location.search).get("agencia_stripe");
+      if (st) { localStorage.setItem("fp-agencia-stripe", st); window.history.replaceState({}, "", window.location.pathname); return "agencia"; }
+      return localStorage.getItem("fp-convite-agencia") ? "agencia" : "dashboard";
+    } catch (e) { return "dashboard"; }
+  });
   const [toasts, setToasts] = useState([]);
   const [confirmState, setConfirm] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -618,7 +577,7 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
     toast("Viagem de demonstração carregada"); go("dashboard");
   };
 
-  const needsTrip = !["viagens", "config", "planos"].includes(page);
+  const needsTrip = !["viagens", "config", "planos", "agencia"].includes(page);
   let body;
   if (!loaded) body = <div className="empty"><div className="ic"><Sun size={26} /></div><p className="muted">Carregando seus dados…</p></div>;
   else if (needsTrip && !trip) body = (
@@ -628,8 +587,8 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
     </Empty></div>
   );
   else {
-    const P = { dashboard: Dashboard, viagens: TripsPage, planejamento: Planning, cotacoes: QuotesPage, pagamentos: PaymentsPage, roteiro: ItineraryPage, beneficios: BenefitsPage, despesas: ExpensesPage, balanco: BalancePage, planos: PlansPage, config: ConfigPage }[page];
-    body = <P {...ctx} autoNew={newTrip} clearAutoNew={() => setNewTrip(false)} loadDemo={loadDemo} persist={persist} />;
+    const P = { dashboard: Dashboard, viagens: TripsPage, planejamento: Planning, cotacoes: QuotesPage, pagamentos: PaymentsPage, roteiro: ItineraryPage, beneficios: BenefitsPage, despesas: ExpensesPage, balanco: BalancePage, planos: PlansPage, config: ConfigPage, agencia: OrganizadorPage }[page];
+    body = <Suspense fallback={<div className="card"><p className="muted" style={{ margin: 0 }}>Carregando…</p></div>}><P {...ctx} autoNew={newTrip} clearAutoNew={() => setNewTrip(false)} loadDemo={loadDemo} persist={persist} /></Suspense>;
   }
   const navItem = NAV.find((n) => n.k === page);
   const savedLabel = { cloud: "Sincronizado na nuvem", local: "Salvo neste navegador", claude: "Dados salvos" }[store.mode];
@@ -663,7 +622,7 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
             <h1 className="serif">{navItem?.l}</h1>
             <div className="sub hide-m">{SUBTITLE[page]}{trip && needsTrip ? ` — ${trip.name}` : ""}{trip && needsTrip && !tripMine ? `, você é ${ROLE_LABEL[role]}` : ""}</div>
           </div>
-          {trip && <GlobalSearch s={s} trip={trip} go={go} />}
+          {trip && page !== "agencia" && <GlobalSearch s={s} trip={trip} go={go} />}
         </header>
         <div className="content">
           {migrate && <div className="banner"><Upload size={18} color="#167D9A" /><span style={{ flex: 1 }}>Encontramos {migrate.trips?.length || 0} viagem(ns) salva(s) neste navegador. Quer enviá-las para a sua conta na nuvem?</span><button className="btn sm" onClick={() => setMigrate(null)}>Agora não</button><button className="btn sm pri" onClick={() => { update(() => ({ ...EMPTY, ...migrate })); setMigrate(null); toast("Dados do navegador enviados para a sua conta"); }}>Enviar para a conta</button></div>}
@@ -2820,7 +2779,7 @@ function ConfigPage({ s, trip, m, update, toast, ask, loadDemo, persist, storeMo
         <div className="card"><h3>Histórico de alterações<small>últimas {logs.length}</small></h3>
           {logs.length ? <div className="grid" style={{ gap: 0 }}>{logs.map((l) => <div key={l.id} style={{ display: "grid", gridTemplateColumns: "92px 1fr", gap: 10, fontSize: 13, padding: "8px 0", borderTop: "1px solid #EFF4F5" }}><span className="muted">{fdate(l.at.slice(0, 10))} {l.at.slice(11, 16)}</span><span>{l.text}{l.by && l.by !== account ? <span className="muted"> ({l.by})</span> : null}</span></div>)}</div> : <p className="muted" style={{ margin: 0, fontSize: 13 }}>As alterações financeiras relevantes aparecem aqui.</p>}
         </div>
-        <div className="card" style={{ background: "#FAFCFC" }}><h3>Privacidade</h3><p className="muted" style={{ margin: 0, fontSize: 13 }}>O aplicativo não solicita nem armazena números de cartão, senhas bancárias ou credenciais de programas de fidelidade. Registre apenas a forma de pagamento e o saldo de pontos.</p></div>
+        <div className="card" style={{ background: "#FAFCFC" }}><h3>Privacidade</h3><p className="muted" style={{ margin: 0, fontSize: 13 }}>O aplicativo não solicita nem armazena números de cartão, senhas bancárias ou credenciais de programas de fidelidade. Registre apenas a forma de pagamento e o saldo de pontos.</p><p style={{ margin: "10px 0 0", fontSize: 13 }}><a href="/termos" style={{ color: "var(--ocean)", fontWeight: 600 }}>Termos de Uso</a> e <a href="/privacidade" style={{ color: "var(--ocean)", fontWeight: 600 }}>Política de Privacidade</a></p></div>
       </div>
     </div>
   );
@@ -2961,8 +2920,21 @@ const PLAN_COPY = {
   free: { name: "Gratuito", tag: "Para conhecer", desc: "Uma viagem completa, do orçamento ao balanço final." },
   viajante: { name: "Viajante", tag: "Para quem viaja sempre", desc: "Viagens e cotações sem limite, com o comparativo do seu jeito." },
   familia: { name: "Família", tag: "Mais completo", desc: "Tudo do Viajante, com a viagem compartilhada com quem vai junto." },
+  organizador: { name: "Organizador", tag: "Para quem organiza excursões", desc: "Ponto de equilíbrio, cotações e equipe pequena. Inclui o Família." },
+  agencia: { name: "Agência", tag: "Para agências", desc: "Excursões ilimitadas, equipe maior e marca própria. Inclui o Família." },
 };
-const REF_PRICES = { viajante_mensal: 7.9, viajante_anual: 79, familia_mensal: 12.9, familia_anual: 129 };
+const REF_PRICES = { viajante_mensal: 7.9, viajante_anual: 79, familia_mensal: 12.9, familia_anual: 129, organizador_mensal: 59.9, organizador_anual: 599, agencia_mensal: 129.9, agencia_anual: 1299 };
+function planFeaturesOrg(l) {
+  return [
+    [l.max_excursoes_ativas == null ? "Excursões ativas ilimitadas" : `Até ${l.max_excursoes_ativas} excursões ativas`, true],
+    [`Equipe de até ${l.max_membros_agencia} pessoas (titular, vendedor, só leitura)`, true],
+    ["Cotações de veículo e hospedagem lado a lado", true],
+    ["Ponto de equilíbrio, lucro por lotação e simulador", true],
+    ["Sugestão do veículo mais vantajoso", true],
+    ["Página da excursão com a marca da agência", !!l.marca_propria],
+    ["Tudo do plano Família para as suas viagens", true],
+  ];
+}
 const trialDaysLeft = (p) => (p?.trial_ends_at ? Math.max(0, Math.ceil((new Date(p.trial_ends_at).getTime() - Date.now()) / 86400000)) : 0);
 const isoDay = (ts) => (ts ? String(ts).slice(0, 10) : "");
 function planChip(p) {
@@ -3064,6 +3036,35 @@ function PlansPage({ plan, refreshPlan, storeMode, toast }) {
           );
         })}
       </div>
+      <div style={{ textAlign: "center", marginTop: 10 }}>
+        <h2 className="serif" style={{ fontSize: 22, fontWeight: 400, margin: "0 0 4px" }}>Para organizadores de excursões e agências</h2>
+        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Saiba quantos passageiros pagam a viagem e qual veículo compensa. Toda agência nova tem 14 dias do plano Agência, sem cartão.</p>
+      </div>
+      <div className="grid g2 plans">
+        {["organizador", "agencia"].map((k) => {
+          const l = catalog[k] || {}; const copy = PLAN_COPY[k];
+          const key = `${k}_${cycle === "year" ? "anual" : "mensal"}`;
+          const price = priceOf(key);
+          const paidCurrent = (sub || pago) && plan.paid_plan === k;
+          const featured = k === "agencia";
+          let cta;
+          if (paidCurrent && (pago || plan.interval === cycle)) cta = <button className="btn" disabled style={{ width: "100%", justifyContent: "center" }}><Check size={15} />Seu plano</button>;
+          else if (sub) cta = <button className={`btn ${featured ? "pri" : ""}`} disabled={!!busy} style={{ width: "100%", justifyContent: "center" }} onClick={() => go({ portal: true }, k)}>{busy === k ? "Abrindo…" : paidCurrent ? `Mudar para ${cycle === "year" ? "anual" : "mensal"}` : `Mudar para ${copy.name}`}</button>;
+          else cta = <button className={`btn ${featured ? "pri" : ""}`} disabled={!!busy} style={{ width: "100%", justifyContent: "center", padding: "11px 14px" }} onClick={() => go({ lookupKey: key }, k)}>{busy === k ? "Abrindo pagamento…" : `Assinar ${copy.name}`}</button>;
+          return (
+            <div key={k} className={`card plan ${featured ? "featured" : ""} ${paidCurrent ? "current" : ""}`}>
+              <div className="row between"><span className={`badge ${featured ? "b-green" : "b-sand"}`}>{copy.tag}</span>{paidCurrent && <span className="badge b-blue">Atual</span>}</div>
+              <h3 className="serif" style={{ fontSize: 24, fontWeight: 400, margin: "14px 0 4px" }}>{copy.name}</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 13, minHeight: 38 }}>{copy.desc}</p>
+              <div className="price"><b className="serif">{brl(price)}</b><span>/{cycle === "year" ? "ano" : "mês"}</span></div>
+              <div className="muted" style={{ fontSize: 12.5, minHeight: 18 }}>{cycle === "year" ? `Equivale a ${brl(price / 12)} por mês` : `${brl(priceOf(`${k}_anual`))} no plano anual`}</div>
+              <div style={{ margin: "16px 0" }}>{cta}</div>
+              {cycle === "year" && !sub && !paidCurrent && <button className="pixlink" disabled={!!busy} onClick={() => go({ lookupKey: key, pix: true }, `${k}-pix`)}>{busy === `${k}-pix` ? "Abrindo…" : "Prefere Pix? Pague 12 meses de uma vez"}</button>}
+              <ul className="feat">{planFeaturesOrg(l).map(([t, ok]) => <li key={t} className={ok ? "" : "off"}>{ok ? <Check size={15} /> : <X size={15} />}<span>{t}</span></li>)}</ul>
+            </div>
+          );
+        })}
+      </div>
       {priceErr && <p className="note" style={{ justifyContent: "center" }}><Info size={14} />Não foi possível consultar os preços no Stripe agora. Os valores exibidos são de referência; o valor cobrado aparece na página de pagamento.</p>}
       <div className="card faq">
         <h3>Perguntas frequentes</h3>
@@ -3081,15 +3082,22 @@ function PlansPage({ plan, refreshPlan, storeMode, toast }) {
 
 // ---------- Raiz: autenticação e escolha do armazenamento ----------
 export default function App() {
+  // Página pública dos Termos de Uso (endereço /termos), acessível com ou sem conta.
+  if (typeof window !== "undefined") {
+    const path = window.location.pathname.replace(/\/$/, "");
+    if (path === "/termos") return <Terms doc="termos" />;
+    if (path === "/privacidade") return <Terms doc="privacidade" />;
+  }
   useState(() => {
     try { const t = new URLSearchParams(window.location.search).get("convite"); if (t) { localStorage.setItem("fp-convite", t); window.history.replaceState({}, "", window.location.pathname); } } catch (e) { /* ignore */ }
+    try { const t = new URLSearchParams(window.location.search).get("convite_agencia"); if (t) { localStorage.setItem("fp-convite-agencia", t); window.history.replaceState({}, "", window.location.pathname); } } catch (e) { /* ignore */ }
     return null;
   });
   const [session, setSession] = useState(cloudEnabled ? undefined : null);
   const [recovery, setRecovery] = useState(false);
   const [offlineUser, setOfflineUser] = useState(null);
   // Visitante sem conta vê a apresentação; quem chega por convite vai direto para a conta.
-  const [authMode, setAuthMode] = useState(() => { try { return localStorage.getItem("fp-convite") ? "criar" : null; } catch (e) { return null; } });
+  const [authMode, setAuthMode] = useState(() => { try { return localStorage.getItem("fp-convite") || localStorage.getItem("fp-convite-agencia") ? "criar" : null; } catch (e) { return null; } });
   useEffect(() => {
     if (!cloudEnabled) return;
     supabase.auth.getSession().then(({ data }) => {

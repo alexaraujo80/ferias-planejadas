@@ -4,6 +4,18 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/pagar/:token",
+      "destination": "/api/organizador/publico?r=pagar&t=:token"
+    },
+    {
+      "source": "/e/:ag/:ex",
+      "destination": "/api/organizador/publico?r=excursao&ag=:ag&ex=:ex"
+    },
+    {
+      "source": "/v/:token",
+      "destination": "/api/organizador/publico?r=portal&t=:token"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
@@ -26,7 +38,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=()"
+          "value": "camera=(self), microphone=(), geolocation=()"
         }
       ]
     },
