@@ -1,7 +1,7 @@
 {
   "name": "ferias-planejadas",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "type": "module",
   "description": "Planejamento, cotações e controle financeiro de viagens de férias",
   "engines": {
@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/modulos/organizador/lib/*.test.js api/organizador/*.test.js"
+    "test": "node --test src/modulos/organizador/lib/*.test.js api/organizador/*.test.js src/ajuda/*.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

@@ -282,6 +282,14 @@ Em cada dia do Roteiro aparecem os horários aproximados de maré alta e baixa d
 5. Opcional: em **APIs e serviços → Routes API → Cotas**, limite as requisições por dia (ex.: 300) para travar o custo máximo.
 6. No Supabase, execute `supabase/004_rotas.sql`. Faça o Redeploy na Vercel.
 
+## Central de ajuda
+
+- Item **Central de ajuda** no menu e botão de ajuda (interrogação) no topo de cada tela, que abre direto o guia daquela tela.
+- Página pública em `/ajuda` (sem login), com link no rodapé da página de apresentação.
+- Duas trilhas, **Para quem viaja** e **Para organizadores e agências**: primeiros passos, guias passo a passo com o botão “Abrir esta tela” e perguntas frequentes, com busca sem acento.
+- O conteúdo fica em `src/ajuda/conteudo.js` (o mesmo texto dos guias em PowerPoint). Para acrescentar um guia, inclua um item em `GUIAS` com a tela (`pagina`), o ícone e os passos; `npm test` confere se a tela existe.
+- O e-mail de suporte exibido vem de `LEGAL.email` em `src/legal/termos.js`.
+
 ## App instalável e uso sem internet (PWA)
 
 O Férias Planejadas pode ser instalado direto pelo navegador, sem Google Play nem App Store, sem custo de publicação e sem comissão das lojas sobre as assinaturas (a cobrança continua pelo Stripe).
