@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Plane, Wallet, FileText, CalendarClock, MapPin, Receipt, BarChart3, Settings, Plus, Trash2, Pencil,
   Copy, Archive, ArchiveRestore, Check, X, Star, AlertTriangle, Search, Download, Printer, Sun, Info, Award, Menu,
   Users, CheckCircle2, Upload, ExternalLink, ChevronLeft, ChevronRight, Database, Eye, Heart,
-  Gift, Bus, Utensils, Ticket, Umbrella, Landmark, Car, Building2, Paperclip, Calculator, Coins, ArrowRight, Crown, Lock, Ship, Anchor, Waves, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Droplets, Navigation, Route, Footprints, Map as MapIcon, Smartphone,
+  Gift, Bus, Utensils, Ticket, Umbrella, Landmark, Car, Building2, Paperclip, Calculator, Coins, ArrowRight, Crown, Lock, Ship, Anchor, Waves, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Droplets, Navigation, Route, Footprints, Map as MapIcon, Smartphone, LifeBuoy, CircleHelp,
 } from "lucide-react";
 import { api } from "./lib/billing";
 import { getTides, getWeather } from "./lib/tides";
@@ -18,6 +18,10 @@ import Landing from "./components/Landing";
 import Terms from "./components/Terms";
 // Módulo Organizador de Excursões: carregado só quando a pessoa abre a área da agência.
 const OrganizadorPage = lazy(() => import("./modulos/organizador/OrganizadorPage"));
+// Central de ajuda (guias e perguntas frequentes), também pública em /ajuda.
+const AjudaPage = lazy(() => import("./ajuda/AjudaPage"));
+import { guiaDaPagina } from "./ajuda/conteudo";
+const abrirTopicoAjuda = (id) => { try { if (id) sessionStorage.setItem("fp-ajuda-topico", id); else sessionStorage.removeItem("fp-ajuda-topico"); } catch (e) { /* ignore */ } };
 import { pad, uid, r2, num, sum, avg, BRL, brl, brlPlain, fpct, pct, fdate, todayISO, dayNum, fromDayNum, addDays, diffDays } from "./lib/format";
 import { Fld, Inp, Sel, Ta, Money, Modal, Prog, Empty, ChartEmpty, tipStyle, Toggle } from "./components/ui";
 
@@ -397,11 +401,12 @@ const NAV = [
   { k: "agencia", l: "Agência e excursões", i: Bus },
   { k: "planos", l: "Planos", i: Crown },
   { k: "config", l: "Configurações", i: Settings },
+  { k: "ajuda", l: "Central de ajuda", i: LifeBuoy },
 ];
 const SUBTITLE = {
   dashboard: "Visão consolidada da viagem ativa", viagens: "Crie, duplique e arquive viagens", planejamento: "Previsto, contratado e pago por item",
   cotacoes: "Propostas das agências e ranking de custo-benefício", pagamentos: "Cronograma de parcelas e obrigações", roteiro: "Atividades organizadas dia a dia",
-  despesas: "Registro rápido dos gastos", beneficios: "Clubes de desconto, pontos e milhas", balanco: "Planejado versus realizado", agencia: "Cotações, ponto de equilíbrio e equipe da sua agência", planos: "Escolha o plano ideal para as suas viagens", config: "Dados, exportações e demonstração",
+  despesas: "Registro rápido dos gastos", beneficios: "Clubes de desconto, pontos e milhas", balanco: "Planejado versus realizado", agencia: "Cotações, ponto de equilíbrio e equipe da sua agência", planos: "Escolha o plano ideal para as suas viagens", config: "Dados, exportações e demonstração", ajuda: "Guias passo a passo e perguntas frequentes",
 };
 
 function AppInner({ store, account, onSignOut, me = "local" }) {
@@ -577,7 +582,7 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
     toast("Viagem de demonstração carregada"); go("dashboard");
   };
 
-  const needsTrip = !["viagens", "config", "planos", "agencia"].includes(page);
+  const needsTrip = !["viagens", "config", "planos", "agencia", "ajuda"].includes(page);
   let body;
   if (!loaded) body = <div className="empty"><div className="ic"><Sun size={26} /></div><p className="muted">Carregando seus dados…</p></div>;
   else if (needsTrip && !trip) body = (
@@ -587,7 +592,7 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
     </Empty></div>
   );
   else {
-    const P = { dashboard: Dashboard, viagens: TripsPage, planejamento: Planning, cotacoes: QuotesPage, pagamentos: PaymentsPage, roteiro: ItineraryPage, beneficios: BenefitsPage, despesas: ExpensesPage, balanco: BalancePage, planos: PlansPage, config: ConfigPage, agencia: OrganizadorPage }[page];
+    const P = { dashboard: Dashboard, viagens: TripsPage, planejamento: Planning, cotacoes: QuotesPage, pagamentos: PaymentsPage, roteiro: ItineraryPage, beneficios: BenefitsPage, despesas: ExpensesPage, balanco: BalancePage, planos: PlansPage, config: ConfigPage, agencia: OrganizadorPage, ajuda: AjudaPage }[page];
     body = <Suspense fallback={<div className="card"><p className="muted" style={{ margin: 0 }}>Carregando…</p></div>}><P {...ctx} autoNew={newTrip} clearAutoNew={() => setNewTrip(false)} loadDemo={loadDemo} persist={persist} /></Suspense>;
   }
   const navItem = NAV.find((n) => n.k === page);
@@ -622,7 +627,8 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
             <h1 className="serif">{navItem?.l}</h1>
             <div className="sub hide-m">{SUBTITLE[page]}{trip && needsTrip ? ` — ${trip.name}` : ""}{trip && needsTrip && !tripMine ? `, você é ${ROLE_LABEL[role]}` : ""}</div>
           </div>
-          {trip && page !== "agencia" && <GlobalSearch s={s} trip={trip} go={go} />}
+          {trip && !["agencia", "ajuda"].includes(page) && <GlobalSearch s={s} trip={trip} go={go} />}
+          {page !== "ajuda" && <button className="ib help-btn" onClick={() => { abrirTopicoAjuda(guiaDaPagina(page)); go("ajuda"); }} title="Como usar esta tela" aria-label="Ajuda: como usar esta tela"><CircleHelp size={20} /></button>}
         </header>
         <div className="content">
           {migrate && <div className="banner"><Upload size={18} color="#167D9A" /><span style={{ flex: 1 }}>Encontramos {migrate.trips?.length || 0} viagem(ns) salva(s) neste navegador. Quer enviá-las para a sua conta na nuvem?</span><button className="btn sm" onClick={() => setMigrate(null)}>Agora não</button><button className="btn sm pri" onClick={() => { update(() => ({ ...EMPTY, ...migrate })); setMigrate(null); toast("Dados do navegador enviados para a sua conta"); }}>Enviar para a conta</button></div>}
@@ -3087,6 +3093,7 @@ export default function App() {
     const path = window.location.pathname.replace(/\/$/, "");
     if (path === "/termos") return <Terms doc="termos" />;
     if (path === "/privacidade") return <Terms doc="privacidade" />;
+    if (path === "/ajuda") return <Suspense fallback={null}><AjudaPage publico /></Suspense>;
   }
   useState(() => {
     try { const t = new URLSearchParams(window.location.search).get("convite"); if (t) { localStorage.setItem("fp-convite", t); window.history.replaceState({}, "", window.location.pathname); } } catch (e) { /* ignore */ }
