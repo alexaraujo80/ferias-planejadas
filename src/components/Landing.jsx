@@ -140,7 +140,7 @@ export default function Landing({ onStart, onLogin }) {
         </div>
       </section>
 
-      <footer className="lp-foot"><div className="lp-wrap lp-row"><span>© {new Date().getFullYear()} Férias Planejadas</span><div className="lp-row" style={{ gap: 18 }}><a className="lp-link" href="/termos" style={{ textDecoration: "none" }}>Termos de Uso</a><a className="lp-link" href="/privacidade" style={{ textDecoration: "none" }}>Privacidade</a><button className="lp-link" onClick={onLogin}>Já tenho conta</button></div></div></footer>
+      <footer className="lp-foot"><div className="lp-wrap lp-row"><span>© {new Date().getFullYear()} Férias Planejadas</span><div className="lp-row" style={{ gap: 18 }}><a className="lp-link" href="/ajuda" style={{ textDecoration: "none" }}>Central de ajuda</a><a className="lp-link" href="/termos" style={{ textDecoration: "none" }}>Termos de Uso</a><a className="lp-link" href="/privacidade" style={{ textDecoration: "none" }}>Privacidade</a><button className="lp-link" onClick={onLogin}>Já tenho conta</button></div></div></footer>
     </div>
   );
 }
