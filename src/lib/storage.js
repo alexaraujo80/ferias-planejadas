@@ -22,8 +22,14 @@ export const TABLES = {
   itinerary: { table: "itinerary_items", trip: true },
   redemptions: { table: "redemptions", trip: true },
   docs: { table: "attachments", trip: true },
+  // opcional: criada pelo script 010_day_use.sql. Sem ela o app funciona e avisa na aba Day use.
+  dayuses: { table: "day_uses", trip: true, optional: true },
   log: { table: "audit_logs", trip: "optional" },
 };
+
+// Tabelas opcionais que ainda não existem no banco (script não executado).
+export const tabelasFaltando = new Set();
+const tabelaInexistente = (e) => ["42P01", "PGRST205", "PGRST204"].includes(e?.code) || /does not exist|schema cache|Could not find the table/i.test(String(e?.message || ""));
 
 // Sem nuvem não há contas nem cobrança: tudo liberado para uso pessoal.
 const LOCAL_PLAN = { plan: "local", limits: { max_active_trips: null, max_quotes_per_trip: null, max_programs: null, max_memberships_per_program: null, can_edit_weights: true, can_import_csv: true, max_members_per_trip: 0 }, catalog: [] };
@@ -125,14 +131,15 @@ export function createCloudStore(supabase, userId) {
     },
     subscribe(cb) {
       const ch = supabase.channel(`fp-${userId}-${Date.now()}`);
-      [...new Set([...Object.values(TABLES).map((t) => t.table), "trip_members"])].forEach((table) => ch.on("postgres_changes", { event: "*", schema: "public", table }, cb));
+      [...new Set([...Object.entries(TABLES).filter(([c]) => !tabelasFaltando.has(c)).map(([, t]) => t.table), "trip_members"])].forEach((table) => ch.on("postgres_changes", { event: "*", schema: "public", table }, cb));
       ch.subscribe();
       return () => { try { supabase.removeChannel(ch); } catch (e) { /* ignore */ } };
     },
     async load() {
       try {
         const state = {};
-        const results = await Promise.all(Object.entries(TABLES).map(([col, t]) => fetchAll(t.table, col === "programs").then((rows) => [col, rows])));
+        const results = await Promise.all(Object.entries(TABLES).map(([col, t]) => fetchAll(t.table, col === "programs").then((rows) => { tabelasFaltando.delete(col); return [col, rows]; })
+          .catch((e) => { if (t.optional && tabelaInexistente(e)) { tabelasFaltando.add(col); return [col, []]; } throw e; })));
         results.forEach(([col, rows]) => { state[col] = rows.map((r) => fromRow(col, r)); });
         state.log = (state.log || []).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
         const [{ data: prof }, ctx] = await Promise.all([
@@ -162,6 +169,8 @@ export function createCloudStore(supabase, userId) {
         const next = {}, up = {}, del = {};
         const tripOwner = new Map((s.trips || []).map((t) => [String(t.id), t._owner || userId]));
         for (const col of Object.keys(TABLES)) {
+          // tabela opcional ainda não criada: os registros ficam no aparelho até o script ser executado
+          if (tabelasFaltando.has(col)) { next[col] = snap[col] || new Map(); up[col] = []; del[col] = {}; continue; }
           let list = s[col] || [];
           // Registro de viagem inexistente violaria a chave estrangeira: não é enviado.
           if (TABLES[col].trip === true) list = list.filter((r) => tripOwner.has(String(r.tripId)));
