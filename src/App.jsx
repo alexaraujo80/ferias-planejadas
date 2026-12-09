@@ -21,6 +21,9 @@ const OrganizadorPage = lazy(() => import("./modulos/organizador/OrganizadorPage
 // Central de ajuda (guias e perguntas frequentes), também pública em /ajuda.
 const AjudaPage = lazy(() => import("./ajuda/AjudaPage"));
 import { guiaDaPagina } from "./ajuda/conteudo";
+import DayUsePage from "./components/DayUse";
+import { CamposExcursaoViagem, AbaOfertaExcursao, DetalheOfertaExcursao, CardExcursao } from "./components/Excursao";
+import { ehExcursao, ofertaExcursao, notaTransporte, prosConsExcursao, dadosDaOferta } from "./lib/excursao";
 const abrirTopicoAjuda = (id) => { try { if (id) sessionStorage.setItem("fp-ajuda-topico", id); else sessionStorage.removeItem("fp-ajuda-topico"); } catch (e) { /* ignore */ } };
 import { pad, uid, r2, num, sum, avg, BRL, brl, brlPlain, fpct, pct, fdate, todayISO, dayNum, fromDayNum, addDays, diffDays } from "./lib/format";
 import { Fld, Inp, Sel, Ta, Money, Modal, Prog, Empty, ChartEmpty, tipStyle, Toggle } from "./components/ui";
@@ -54,7 +57,7 @@ const CAT_GROUPS = [
   ["Proteção e documentos", ["Seguro-viagem", "Documentação", "Emergências"]],
   ["Outros", ["Outras despesas"]],
 ];
-const TRANSPORTS = ["Avião", "Carro próprio", "Carro alugado", "Cruzeiro", "Ônibus", "Trem ou outro"];
+const TRANSPORTS = ["Avião", "Carro próprio", "Carro alugado", "Cruzeiro", "Ônibus", "Excursão", "Trem ou outro"];
 const CAT_COLORS = ["#167D9A", "#75D8C3", "#E8A23A", "#21865B", "#5BA7C4", "#F2C48D", "#2E5E73", "#A7E3D6", "#D9534F", "#8FB8C9", "#C98E3B", "#4C9A7E", "#B8D9E4", "#7A8F99", "#3E8FB0", "#F0B35A", "#9C6B2F", "#0F5C73", "#5FC7B2", "#B5473F", "#7FB7A4", "#C7A06A"];
 const catColor = (c) => CAT_COLORS[Math.max(0, CATS.indexOf(c)) % CAT_COLORS.length];
 const METHODS = ["Pix", "Cartão de crédito", "Cartão de débito", "Dinheiro", "Boleto", "Transferência", "Pontos/milhas", "Outro"];
@@ -74,11 +77,11 @@ const EXP_STATUS = [["paga", "Paga"], ["realizada", "Realizada (paga depois, ex.
 const EXP_LABEL = { paga: "Paga", realizada: "Realizada", pendente: "Pendente", prevista: "Prevista", reembolsada: "Reembolsada" };
 const DEFAULT_WEIGHTS = { price: 35, hotel: 20, flight: 15, services: 15, payment: 10, flex: 5, rating: 0 };
 const CRIT = [
-  { k: "price", l: "Preço total" }, { k: "hotel", l: "Hospedagem" }, { k: "flight", l: "Passagens aéreas" },
+  { k: "price", l: "Preço total" }, { k: "hotel", l: "Hospedagem" }, { k: "flight", l: "Passagens e transporte" },
   { k: "services", l: "Serviços incluídos" }, { k: "payment", l: "Condições de pagamento" },
   { k: "flex", l: "Flexibilidade e cancelamento" }, { k: "rating", l: "Avaliação pessoal" },
 ];
-const EMPTY = { trips: [], items: [], quotes: [], bookings: [], payments: [], expenses: [], itinerary: [], programs: [], redemptions: [], docs: [], log: [], activeTripId: null, shared: {} };
+const EMPTY = { trips: [], items: [], quotes: [], dayuses: [], bookings: [], payments: [], expenses: [], itinerary: [], programs: [], redemptions: [], docs: [], log: [], activeTripId: null, shared: {} };
 // Despesas destas categorias nascem privadas em viagens compartilhadas (podem ser alteradas em cada despesa).
 const PRIVATE_CATS = ["Compras e lembranças", "Emergências"];
 const PRIVATE_LABEL = "Gastos pessoais (privados)";
@@ -238,8 +241,8 @@ function missingFields(q) {
   if (!(num(q.total) > 0)) m.push("valor total");
   if (!q.validUntil) m.push("validade");
   if (!num(q.hotelStars) && !q.meal) m.push("hospedagem");
-  if (q.connections === "" || q.connections == null) m.push("conexões");
-  if (!q.baggage) m.push("bagagem");
+  if (ofertaExcursao(q)) { if (!q.vehicle) m.push("veículo"); if (!q.boardingPlace) m.push("embarque"); }
+  else { if (q.connections === "" || q.connections == null) m.push("conexões"); if (!q.baggage) m.push("bagagem"); }
   if (!q.cancel) m.push("cancelamento");
   if (num(q.installments) == null && num(q.entry) == null) m.push("pagamento");
   return m;
@@ -273,6 +276,7 @@ function scoreQuotes(quotes, trip, W) {
     if (q.connections !== "" && q.connections != null) { const c = Number(q.connections); f.push(c === 0 ? 100 : c === 1 ? 60 : 25); fd.push(c === 0 ? "voo direto" : `${c} conexão(ões)`); }
     if (q.baggage === "sim" || q.baggage === "nao") { f.push(q.baggage === "sim" ? 100 : 0); fd.push(q.baggage === "sim" ? "bagagem incluída" : "sem bagagem"); }
     p.flight = f.length ? avg(f) : null; det.flight = f.length ? `Média de: ${fd.join(", ")}` : "Conexões e bagagem não informadas";
+    if (ofertaExcursao(q)) { const nt = notaTransporte(q); p.flight = nt.nota; det.flight = nt.det; }
     const sv = [["transfers", "traslados"], ["insurance", "seguro"], ["toursInc", "passeios"]].filter(([k]) => q[k] === "sim" || q[k] === "nao");
     p.services = sv.length ? (sv.filter(([k]) => q[k] === "sim").length / sv.length) * 100 : null;
     det.services = sv.length ? `${sv.filter(([k]) => q[k] === "sim").map(([, l]) => l).join(", ") || "nenhum"} incluído(s), de ${sv.length} de 3 itens informados` : "Traslados, seguro e passeios não informados";
@@ -310,6 +314,7 @@ function prosCons(r, rows) {
   if (num(q.interest) > 0) cons.push(`Encargos de ${brl(q.interest)}`);
   if (num(q.installments) >= 10) pros.push(`Parcelamento em ${q.installments}x`);
   if (q.validUntil) { const d = diffDays(todayISO(), q.validUntil); if (d < 0) cons.push("Proposta expirada"); else if (d <= 3) cons.push(`Expira em ${d} dia(s)`); }
+  if (ofertaExcursao(q)) { const x = prosConsExcursao(q); pros.push(...x.pros); cons.push(...x.cons); }
   return { pros, cons };
 }
 
@@ -371,7 +376,14 @@ function buildDemo() {
     { id: uid(), tripId: T, demo: true, date: addDays(start, 2), time: "16:00", city: "São Miguel dos Milagres", activity: "Pôr do sol na praia do Toque", place: "Praia do Toque", estimated: 0, real: "", needsReservation: false, reservationStatus: "", status: "planejada", link: "", notes: "Atividade gratuita" },
     { id: uid(), tripId: T, demo: true, date: addDays(start, 3), time: "20:00", city: "Maceió", activity: "Jantar na orla de Pajuçara", place: "Pajuçara", estimated: 320, real: "", needsReservation: true, reservationStatus: "pendente", status: "planejada", link: "", notes: "" },
   ];
-  return { trip, items, quotes, itinerary };
+  const du = { tripId: T, demo: true, date: t0, acceptsClubs: "", clubs: [], photos: [], favorite: false };
+  const dayuses = [
+    { ...du, id: uid(), name: "Praia Azul Beach Club (demo)", city: "Maragogi", hours: "9h às 17h", adultPrice: 180, childPrice: 90, childPriceUntil: 11, childFreeUntil: 4, consumo: "total", consumoNotes: "Vale em comida e bebida no dia", features: ["Piscina", "Praia ou rio", "Guarda-sol e espreguiçadeira", "Toalha", "Chuveiro e vestiário", "Restaurante", "Bar", "Wi-Fi", "Estacionamento"], acceptsClubs: "sim", rating: 5, menu: [{ dish: "Peixe com pirão", price: 168, serves: 2 }, { dish: "Camarão alho e óleo", price: 89, serves: 1 }, { dish: "Água de coco", price: 12, serves: 1 }] },
+    { ...du, id: uid(), name: "Pousada Pé na Areia (demo)", city: "São Miguel dos Milagres", hours: "10h às 18h", adultPrice: 120, childPrice: 60, childFreeUntil: 5, consumo: "parcial", consumoValor: 60, features: ["Piscina", "Praia ou rio", "Guarda-sol e espreguiçadeira", "Restaurante", "Recreação infantil"], acceptsClubs: "nao", rating: 4, menu: [{ dish: "Moqueca de peixe", price: 150, serves: 2 }, { dish: "Isca de peixe", price: 58, serves: 2 }] },
+    { ...du, id: uid(), name: "Parque das Águas (demo)", city: "Maceió", hours: "9h às 16h", adultPrice: 95, childPrice: 70, consumo: "nao", features: ["Piscina", "Piscina infantil", "Recreação infantil", "Estacionamento", "Acessibilidade"], rating: 3, menu: [{ dish: "Prato feito", price: 42, serves: 1 }] },
+  ];
+  trip.dayUseDays = 2;
+  return { trip, items, quotes, itinerary, dayuses };
 }
 
 // ---------- Estilos ----------
@@ -578,7 +590,7 @@ function AppInner({ store, account, onSignOut, me = "local" }) {
   const loadDemo = () => {
     if (s.trips.some((t) => t.demo)) { toast("A demonstração já está carregada", "info"); return; }
     const d = buildDemo();
-    update((st) => withLog({ ...st, trips: [...st.trips, d.trip], items: [...st.items, ...d.items], quotes: [...st.quotes, ...d.quotes], itinerary: [...st.itinerary, ...d.itinerary], activeTripId: d.trip.id }, d.trip.id, "Viagem de demonstração carregada"));
+    update((st) => withLog({ ...st, trips: [...st.trips, d.trip], items: [...st.items, ...d.items], quotes: [...st.quotes, ...d.quotes], dayuses: [...(st.dayuses || []), ...d.dayuses], itinerary: [...st.itinerary, ...d.itinerary], activeTripId: d.trip.id }, d.trip.id, "Viagem de demonstração carregada"));
     toast("Viagem de demonstração carregada"); go("dashboard");
   };
 
@@ -755,6 +767,7 @@ function Dashboard({ s, trip, m, go, sharedTrip }) {
           <div style={{ fontSize: 15, color: "#2F5566", marginTop: 6 }}>{countTitle}</div>
         </div>
       </section>
+      {ehExcursao(trip) && <CardExcursao trip={trip} go={go} />}
 
       <WeatherCard trip={trip} />
 
@@ -833,7 +846,8 @@ function TripForm({ initial, onSave, onClose }) {
         <Fld label="Data de saída"><Inp type="date" value={f.startDate} onChange={(v) => set("startDate", v)} /></Fld>
         <Fld label="Data de retorno" err={e.endDate} hint={d ? `${d.days} dias e ${d.nights} noites` : ""}><Inp type="date" value={f.endDate} onChange={(v) => set("endDate", v)} /></Fld>
         <Fld label="Estilo da viagem"><Sel value={f.style} onChange={(v) => set("style", v)} opts={STYLES} /></Fld>
-        <Fld label="Como vão viajar" full hint="Marque todos que se aplicam. Libera atalhos de combustível, pedágio e despesas de cruzeiro."><div className="row" style={{ gap: 6 }}>{TRANSPORTS.map((t) => { const on = (f.transport || []).includes(t); return <button type="button" key={t} className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => set("transport", on ? (f.transport || []).filter((x) => x !== t) : [...(f.transport || []), t])}>{t}</button>; })}</div></Fld>
+        <Fld label="Como vão viajar" full hint="Marque todos que se aplicam. Libera atalhos de combustível, pedágio e cruzeiro; Excursão abre os dados da excursão."><div className="row" style={{ gap: 6 }}>{TRANSPORTS.map((t) => { const on = (f.transport || []).includes(t); return <button type="button" key={t} className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => set("transport", on ? (f.transport || []).filter((x) => x !== t) : [...(f.transport || []), t])}>{t}</button>; })}</div></Fld>
+        {(f.transport || []).includes("Excursão") && <CamposExcursaoViagem exc={f.excursao || {}} onChange={(v) => set("excursao", v)} />}
         <div className="sec">Viajantes</div>
         <Fld label="Adultos" err={e.adults}><Inp type="number" min="1" value={f.adults} onChange={(v) => set("adults", v)} /></Fld>
         <Fld label="Crianças"><Inp type="number" min="0" value={f.children} onChange={(v) => set("children", v)} /></Fld>
@@ -874,7 +888,7 @@ function TripsPage({ s, update, toast, ask, setActive, go, trip: active, autoNew
   const del = (t) => ask({
     title: "Excluir viagem", danger: true, cta: "Excluir definitivamente",
     message: `“${t.name}” e todos os seus itens, cotações, pagamentos, despesas e roteiro serão excluídos. Essa ação não pode ser desfeita. Se quiser apenas guardar o histórico, prefira arquivar.`,
-    onConfirm: () => { update((st) => { const keep = (x) => x.tripId !== t.id; return withLog({ ...st, trips: st.trips.filter((x) => x.id !== t.id), items: st.items.filter(keep), quotes: st.quotes.filter(keep), bookings: st.bookings.filter(keep), payments: st.payments.filter(keep), expenses: st.expenses.filter(keep), itinerary: st.itinerary.filter(keep), redemptions: (st.redemptions || []).filter(keep), docs: (st.docs || []).filter(keep), activeTripId: st.activeTripId === t.id ? null : st.activeTripId }, null, `Viagem excluída: ${t.name}`); }); toast("Viagem excluída"); },
+    onConfirm: () => { update((st) => { const keep = (x) => x.tripId !== t.id; return withLog({ ...st, trips: st.trips.filter((x) => x.id !== t.id), items: st.items.filter(keep), quotes: st.quotes.filter(keep), bookings: st.bookings.filter(keep), payments: st.payments.filter(keep), expenses: st.expenses.filter(keep), itinerary: st.itinerary.filter(keep), redemptions: (st.redemptions || []).filter(keep), docs: (st.docs || []).filter(keep), dayuses: (st.dayuses || []).filter(keep), activeTripId: st.activeTripId === t.id ? null : st.activeTripId }, null, `Viagem excluída: ${t.name}`); }); toast("Viagem excluída"); },
   });
   const archive = (t, v) => { update((st) => withLog({ ...st, trips: st.trips.map((x) => (x.id === t.id ? { ...x, archived: v } : x)), activeTripId: v && st.activeTripId === t.id ? null : st.activeTripId }, t.id, v ? "Viagem arquivada" : "Viagem restaurada")); toast(v ? "Viagem arquivada" : "Viagem restaurada"); };
 
@@ -1308,18 +1322,20 @@ function CruiseCalc({ trip, items, onClose, onApply }) {
 // ---------- Cotações ----------
 const QFIELDS_MONEY = [["airfare", "Passagens aéreas"], ["boardingFees", "Taxas de embarque"], ["hotelValue", "Hospedagem"], ["transfersValue", "Traslados"], ["insuranceValue", "Seguro-viagem"], ["carRental", "Aluguel de carro"], ["portFees", "Taxas portuárias"], ["serviceFees", "Taxa de serviço (gorjetas)"], ["otherFees", "Taxas adicionais"]];
 function QuoteForm({ initial, trip, onSave, onClose }) {
-  const [f, setF] = useState(() => ({ agency: "", consultant: "", phone: "", email: "", site: "", date: todayISO(), validUntil: "", code: "", link: "", serviceNotes: "", total: "", people: travelers(trip) || "", entry: "", installments: "", installmentValue: "", interest: "", discount: "", airline: "", originAirport: "", destAirport: "", flightDates: "", connections: "", flightDuration: "", baggage: "", flightRules: "", hotel: "", hotelStars: "", roomType: "", meal: "", nights: tripDays(trip)?.nights ?? "", locationRating: "", hotelLocation: "", hotelCancel: "", transfers: "", insurance: "", toursInc: "", toursText: "", notIncluded: "", restrictions: "", cancel: "", rating: "", status: "aberta", favorite: false, ...initial }));
+  const [f, setF] = useState(() => ({ agency: "", consultant: "", phone: "", email: "", site: "", date: todayISO(), validUntil: "", code: "", link: "", serviceNotes: "", kind: ehExcursao(trip) ? "excursao" : "pacote", amenities: [], includes: [], total: "", people: travelers(trip) || "", entry: "", installments: "", installmentValue: "", interest: "", discount: "", airline: "", originAirport: "", destAirport: "", flightDates: "", connections: "", flightDuration: "", baggage: "", flightRules: "", hotel: "", hotelStars: "", roomType: "", meal: "", nights: tripDays(trip)?.nights ?? "", locationRating: "", hotelLocation: "", hotelCancel: "", transfers: "", insurance: "", toursInc: "", toursText: "", notIncluded: "", restrictions: "", cancel: "", rating: "", status: "aberta", favorite: false, ...initial }));
   const [tab, setTab] = useState("empresa"); const [e, setE] = useState({});
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const comp = r2(QFIELDS_MONEY.reduce((a, [k]) => a + (num(f[k]) || 0), 0) - (num(f.discount) || 0));
   const schedTotal = num(f.installments) && num(f.installmentValue) ? r2((num(f.entry) || 0) + num(f.installments) * num(f.installmentValue)) : null;
   const submit = () => { const x = {}; if (!f.agency.trim()) x.agency = "Informe a agência ou operadora."; if (!(num(f.total) > 0)) x.total = "Informe o valor final total da proposta."; if (f.validUntil && f.date && f.validUntil < f.date) x.validUntil = "A validade é anterior à data da cotação."; setE(x); if (x.agency) setTab("empresa"); else if (x.total) setTab("valores"); if (!Object.keys(x).length) onSave(f); };
-  const TABS = [["empresa", "Empresa"], ["valores", "Valores e pagamento"], ["voo", "Passagens"], ["hotel", "Hospedagem"], ["servicos", "Serviços e avaliação"]];
+  const exc = ofertaExcursao(f);
+  const TABS = [["empresa", "Empresa"], ["valores", "Valores e pagamento"], exc ? ["excursao", "Excursão"] : ["voo", "Passagens"], ["hotel", "Hospedagem"], ["servicos", "Serviços e avaliação"]];
   return (
     <Modal wide title={initial?.id ? "Editar cotação" : "Nova cotação"} onClose={onClose} footer={<><span className="muted" style={{ marginRight: "auto", fontSize: 12.5, alignSelf: "center" }}>{missingFields(f).length ? `Faltam: ${missingFields(f).join(", ")}` : "Cotação completa"}</span><button className="btn" onClick={onClose}>Cancelar</button><button className="btn pri" onClick={submit}><Check size={16} />Salvar cotação</button></>}>
       <div className="tabs" style={{ marginBottom: 18 }}>{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "empresa" && <div className="form form3">
-        <Fld label="Agência ou operadora" err={e.agency}><Inp value={f.agency} onChange={(v) => set("agency", v)} autoFocus /></Fld>
+        <Fld label="Tipo de proposta" full><div className="row" style={{ gap: 6 }}>{[["pacote", "Pacote de agência"], ["excursao", "Excursão em grupo"]].map(([k, l]) => <button type="button" key={k} className={`chip ${(f.kind || "pacote") === k ? "on" : ""}`} aria-pressed={(f.kind || "pacote") === k} onClick={() => { set("kind", k); if (tab === "voo" || tab === "excursao") setTab("empresa"); }}>{l}</button>)}</div></Fld>
+        <Fld label={exc ? "Organizador ou agência" : "Agência ou operadora"} err={e.agency}><Inp value={f.agency} onChange={(v) => set("agency", v)} autoFocus /></Fld>
         <Fld label="Consultor(a)"><Inp value={f.consultant} onChange={(v) => set("consultant", v)} /></Fld>
         <Fld label="Telefone / WhatsApp"><Inp value={f.phone} onChange={(v) => set("phone", v)} /></Fld>
         <Fld label="E-mail"><Inp type="email" value={f.email} onChange={(v) => set("email", v)} /></Fld>
@@ -1344,6 +1360,7 @@ function QuoteForm({ initial, trip, onSave, onClose }) {
         {QFIELDS_MONEY.map(([k, l]) => <Fld key={k} label={l}><Money value={f[k]} onChange={(v) => set(k, v)} /></Fld>)}
         {comp > 0 && <div className="note full"><Info size={14} />Composição menos descontos: {brl(comp)}{num(f.total) ? `, diferença de ${brl(num(f.total) - comp)} em relação ao total informado` : ""}.</div>}
       </div>}
+      {tab === "excursao" && <AbaOfertaExcursao f={f} set={set} />}
       {tab === "voo" && <div className="form form3">
         <Fld label="Companhia aérea"><Inp value={f.airline} onChange={(v) => set("airline", v)} /></Fld>
         <Fld label="Aeroporto de origem"><Inp value={f.originAirport} onChange={(v) => set("originAirport", v)} /></Fld>
@@ -1392,8 +1409,8 @@ function QuoteDetail({ q, r, onClose }) {
           <Row l="Entrada" v={num(q.entry) != null ? brl(q.entry) : ""} /><Row l="Parcelamento" v={num(q.installments) ? `${q.installments}x${num(q.installmentValue) ? ` de ${brl(q.installmentValue)}` : ""}` : ""} /><Row l="Encargos" v={num(q.interest) != null ? brl(q.interest) : ""} /><Row l="Descontos" v={num(q.discount) ? brl(q.discount) : ""} />
           {QFIELDS_MONEY.filter(([k]) => num(q[k])).map(([k, l]) => <Row key={k} l={l} v={brl(q[k])} />)}
         </div>
-        <div><h3 style={{ margin: "0 0 6px", fontSize: 14 }}>Passagens</h3>
-          <Row l="Companhia" v={q.airline} /><Row l="Trecho" v={[q.originAirport, q.destAirport].filter(Boolean).join(" → ")} /><Row l="Datas" v={q.flightDates} /><Row l="Conexões" v={q.connections === "" || q.connections == null ? "" : Number(q.connections) === 0 ? "Voo direto" : q.connections} /><Row l="Bagagem" v={q.baggage ? TRI_LABEL[q.baggage] : ""} />
+        <div>{ofertaExcursao(q) && <DetalheOfertaExcursao q={q} Row={Row} />}{!ofertaExcursao(q) && <h3 style={{ margin: "0 0 6px", fontSize: 14 }}>Passagens</h3>}
+          {!ofertaExcursao(q) && <><Row l="Companhia" v={q.airline} /><Row l="Trecho" v={[q.originAirport, q.destAirport].filter(Boolean).join(" → ")} /><Row l="Datas" v={q.flightDates} /><Row l="Conexões" v={q.connections === "" || q.connections == null ? "" : Number(q.connections) === 0 ? "Voo direto" : q.connections} /><Row l="Bagagem" v={q.baggage ? TRI_LABEL[q.baggage] : ""} /></>}
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Hospedagem</h3>
           <Row l="Hotel" v={q.hotel} /><Row l="Categoria" v={num(q.hotelStars) ? <Stars n={q.hotelStars} /> : ""} /><Row l="Regime" v={q.meal ? MEAL_LABEL[q.meal] : ""} /><Row l="Quarto" v={q.roomType} /><Row l="Diárias" v={q.nights} /><Row l="Localização" v={q.hotelLocation} />
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Serviços</h3>
@@ -1583,7 +1600,7 @@ function QuotesPage({ s, trip, m, update, toast, ask, go, plan, guard = () => tr
         if (!exists) payments = [...payments, ...sched.map((x) => ({ id: uid(), tripId: trip.id, itemId, bookingId: bid, description: `${qq.agency} — ${x.no === 0 ? "entrada" : `parcela ${x.no}/${x.of}`}`, category: o.itemId ? items.find((i) => i.id === itemId).category : o.category, supplier: qq.agency, amount: x.amount, dueDate: x.date, paidDate: "", method: o.method, status: "previsto", installmentNo: x.no, installmentTotal: x.of || 0 }))];
       }
       quotes = quotes.map((x) => (x.id === qq.id ? { ...x, status: "contratada", favorite: true } : x));
-      const trips = st.trips.map((t) => (t.id === trip.id && ["planejando", "cotando"].includes(t.status) ? { ...t, status: "contratada" } : t));
+      const trips = st.trips.map((t) => (t.id !== trip.id ? t : { ...t, ...(["planejando", "cotando"].includes(t.status) ? { status: "contratada" } : {}), ...(ofertaExcursao(qq) ? { excursao: dadosDaOferta(t.excursao, qq), transport: (t.transport || []).includes("Excursão") ? t.transport : [...(t.transport || []), "Excursão"] } : {}) }));
       return withLog({ ...st, items, payments, bookings: [...bookings, booking], quotes, trips }, trip.id, `Proposta selecionada: ${qq.agency} (${brl(total)})`);
     });
     setSel(null); toast(`Proposta de ${qq.agency} registrada como contratada`, "ok", { label: "Ver pagamentos", fn: () => go("pagamentos") });
@@ -1606,11 +1623,11 @@ function QuotesPage({ s, trip, m, update, toast, ask, go, plan, guard = () => tr
   return (
     <div className={`grid ${canPlan ? "" : "ro"}`}>
       <div className="row between">
-        <div className="tabs"><button className={tab === "lista" ? "on" : ""} onClick={() => setTab("lista")}>Cotações ({m.quotes.length})</button><button className={tab === "comp" ? "on" : ""} onClick={() => setTab("comp")}>Comparativo</button></div>
-        <button className="act btn pri" onClick={() => guard("quotes", m.quotes.length) && setEdit({})}><Plus size={16} />Nova cotação</button>
+        <div className="tabs"><button className={tab === "lista" ? "on" : ""} onClick={() => setTab("lista")}>Cotações ({m.quotes.length})</button><button className={tab === "comp" ? "on" : ""} onClick={() => setTab("comp")}>Comparativo</button><button className={tab === "dayuse" ? "on" : ""} onClick={() => setTab("dayuse")}><Sun size={14} style={{ verticalAlign: -2, marginRight: 4 }} />Day use ({(s.dayuses || []).filter((d) => d.tripId === trip.id).length})</button></div>
+        {tab !== "dayuse" && <button className="act btn pri" onClick={() => guard("quotes", m.quotes.length) && setEdit({})}><Plus size={16} />{ehExcursao(trip) ? "Nova cotação ou excursão" : "Nova cotação"}</button>}
       </div>
       {m.booking && <div className="alert blue" style={{ background: "#EAF7FB" }}><Award size={16} color="#167D9A" /><span style={{ flex: 1 }}>Proposta selecionada: <b>{m.bookedQuote?.agency}</b>, {brl(m.booking.total)}{m.booking.contractNo ? `, contrato ${m.booking.contractNo}` : ""}. As demais cotações continuam disponíveis para consulta.</span><button className="act btn sm" onClick={cancelSel}>Cancelar seleção</button></div>}
-      {tab === "comp" ? <Compare trip={trip} m={m} ranked={ranked} weights={weights} setWeights={setWeights} onSelect={setSel} locked={!canPlan || (tripMine && plan?.limits ? !plan.limits.can_edit_weights : false)} onLocked={() => (canPlan ? guard("weights") : toast("Só o organizador e os editores alteram os pesos desta viagem.", "info"))} /> : m.quotes.length === 0 ? (
+      {tab === "dayuse" ? <DayUsePage s={s} trip={trip} update={update} withLog={withLog} toast={toast} ask={ask} canPlan={canPlan} /> : tab === "comp" ? <Compare trip={trip} m={m} ranked={ranked} weights={weights} setWeights={setWeights} onSelect={setSel} locked={!canPlan || (tripMine && plan?.limits ? !plan.limits.can_edit_weights : false)} onLocked={() => (canPlan ? guard("weights") : toast("Só o organizador e os editores alteram os pesos desta viagem.", "info"))} /> : m.quotes.length === 0 ? (
         <div className="card"><Empty icon={FileText} title="Nenhuma cotação ainda" text="Registre as propostas de cada agência com valores, parcelas, voo, hotel e serviços. Com duas ou mais, o comparativo de custo-benefício fica disponível."><button className="act btn pri" onClick={() => guard("quotes", m.quotes.length) && setEdit({})}><Plus size={16} />Cadastrar cotação</button></Empty></div>
       ) : (<>
         <div className="row">
@@ -2741,7 +2758,7 @@ function ImportCSV({ s, trip, update, toast, guard = () => true, locked }) {
 function ConfigPage({ s, trip, m, update, toast, ask, loadDemo, persist, storeMode, account, onSignOut, plan, guard, inst, askInstall }) {
   const fileRef = useRef(null);
   const hasDemo = s.trips.some((t) => t.demo);
-  const removeDemo = () => ask({ title: "Remover dados de demonstração", danger: true, cta: "Remover demonstração", message: "A viagem de demonstração e tudo o que foi lançado nela serão excluídos. Suas viagens reais e seus programas de benefícios não são afetados.", onConfirm: () => { update((st) => { const ids = new Set(st.trips.filter((t) => t.demo).map((t) => t.id)); const k = (x) => !ids.has(x.tripId); return withLog({ ...st, trips: st.trips.filter((t) => !t.demo), items: st.items.filter(k), quotes: st.quotes.filter(k), bookings: st.bookings.filter(k), payments: st.payments.filter(k), expenses: st.expenses.filter(k), itinerary: st.itinerary.filter(k), redemptions: (st.redemptions || []).filter(k), docs: (st.docs || []).filter(k), log: (st.log || []).filter(k), activeTripId: ids.has(st.activeTripId) ? null : st.activeTripId }, null, "Demonstração removida"); }); toast("Dados de demonstração removidos"); } });
+  const removeDemo = () => ask({ title: "Remover dados de demonstração", danger: true, cta: "Remover demonstração", message: "A viagem de demonstração e tudo o que foi lançado nela serão excluídos. Suas viagens reais e seus programas de benefícios não são afetados.", onConfirm: () => { update((st) => { const ids = new Set(st.trips.filter((t) => t.demo).map((t) => t.id)); const k = (x) => !ids.has(x.tripId); return withLog({ ...st, trips: st.trips.filter((t) => !t.demo), items: st.items.filter(k), quotes: st.quotes.filter(k), bookings: st.bookings.filter(k), payments: st.payments.filter(k), expenses: st.expenses.filter(k), itinerary: st.itinerary.filter(k), redemptions: (st.redemptions || []).filter(k), docs: (st.docs || []).filter(k), dayuses: (st.dayuses || []).filter(k), log: (st.log || []).filter(k), activeTripId: ids.has(st.activeTripId) ? null : st.activeTripId }, null, "Demonstração removida"); }); toast("Dados de demonstração removidos"); } });
   const backup = () => { const blob = new Blob([JSON.stringify({ app: "ferias-planejadas", version: 2, exportedAt: new Date().toISOString(), data: s }, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `ferias-planejadas-backup-${todayISO()}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500); toast("Backup exportado"); };
   const importFile = (e) => {
     const f = e.target.files?.[0]; if (!f) return; const rd = new FileReader();

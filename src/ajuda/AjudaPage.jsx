@@ -9,7 +9,7 @@ import {
 import { TRILHAS, PRIMEIROS_PASSOS, GUIAS, buscarAjuda } from "./conteudo";
 import { LEGAL } from "../legal/termos";
 
-const ICONES = { Plane, LayoutDashboard, Wallet, FileText, Scale, CalendarClock, MapPin, Receipt, Gift, Users, BarChart3, Settings, Building2, UserPlus, Bus, Target, Ticket, CreditCard, Globe, Armchair, ScanLine, Smartphone };
+const ICONES = { Plane, LayoutDashboard, Wallet, FileText, Scale, CalendarClock, MapPin, Receipt, Gift, Users, BarChart3, Settings, Building2, UserPlus, Bus, Target, Ticket, CreditCard, Globe, Armchair, ScanLine, Smartphone, Sun };
 const CHAVE_TOPICO = "fp-ajuda-topico";
 
 /** Pede para a Central abrir num guia (usado pelo botão de ajuda do cabeçalho). */

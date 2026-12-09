@@ -96,6 +96,34 @@ export const GUIAS = [
     plano: "Pesos personalizados nos planos Viajante e Família.",
   },
   {
+    id: "dayuse", trilha: "viajante", pagina: "cotacoes", icone: "Sun", titulo: "Cotar e ranquear day uses",
+    resumo: "Compare clubes, pousadas e parques pelo gasto real do grupo no dia, já contando consumação, cardápio e clubes de benefícios.",
+    passos: [
+      "Em Cotações e comparativo, abra a aba Day use e informe em quantos dias pretende usar um day use.",
+      "Toque em Novo day use e preencha o valor por pessoa, a regra para crianças e se o valor vira consumação (total, parcial ou não).",
+      "Marque a estrutura (piscina, praia, espreguiçadeiras, estacionamento...) e se aceita clubes de benefícios.",
+      "Em Cardápio, cadastre alguns pratos com preço e quantas pessoas servem. Em Fotos e avaliação, envie até 2 fotos.",
+      "Veja o ranking e a sugestão com os melhores day uses para os dias planejados, sem repetir lugar.",
+      "Toque em Levar ao Planejamento para lançar o total sugerido no orçamento.",
+    ],
+    dicas: [
+      "O gasto do dia soma a entrada e a comida que passar do crédito de consumação. Crédito que sobra não volta.",
+      "Crianças até 10 anos contam como meia porção no cálculo do cardápio.",
+    ],
+  },
+  {
+    id: "excursao-viajante", trilha: "viajante", pagina: "viagens", icone: "Bus", titulo: "Viajar de excursão",
+    resumo: "Guarde os dados do organizador, do ônibus e do embarque e compare ofertas de excursão lado a lado.",
+    passos: [
+      "Ao criar a viagem, marque Excursão em Como vão viajar.",
+      "Preencha o que já souber: organizador, WhatsApp, local e horário de embarque, veículo, poltronas e o que está incluído.",
+      "Em Cotações, cadastre cada oferta como Excursão em grupo, com Cadastur, fretamento ANTT, guia, tipo de ônibus e comodidades.",
+      "No Comparativo, o critério Passagens e transporte passa a avaliar o ônibus e as comodidades.",
+      "Ao selecionar uma oferta, os dados do organizador e do ônibus vão para a viagem e aparecem no Dashboard.",
+    ],
+    dicas: ["Confira se o organizador tem Cadastur e se o ônibus tem fretamento registrado na ANTT."],
+  },
+  {
     id: "pagamentos", trilha: "viajante", pagina: "pagamentos", icone: "CalendarClock", titulo: "Selecionar a proposta e acompanhar os pagamentos",
     resumo: "Ao selecionar uma proposta, o cronograma de entrada e parcelas é montado sozinho.",
     passos: [
@@ -343,6 +371,8 @@ export const GUIAS = [
 ];
 
 export const FAQ = [
+  { trilha: "viajante", p: "Como o day use entra no orçamento?", r: "Na aba Day use, toque em Levar ao Planejamento. O app cria ou atualiza um item em Passeios e excursões com o total sugerido para os dias que você planejou." },
+  { trilha: "viajante", p: "Posso comparar uma excursão com um pacote de agência?", r: "Sim. As duas ficam no mesmo comparativo. Na excursão, o critério Passagens e transporte avalia o ônibus, as comodidades, o guia e o registro na ANTT." },
   { trilha: "viajante", p: "O teste grátis cobra alguma coisa?", r: "Não. Toda conta nova tem 14 dias do plano Família, sem cartão. Ao fim, a conta volta para o Gratuito sem cobrança e nada é apagado." },
   { trilha: "viajante", p: "Selecionar uma proposta contrata a agência?", r: "Não. O app só registra a sua decisão e monta o cronograma. A contratação e os pagamentos acontecem direto com a agência." },
   { trilha: "viajante", p: "Por que não consigo digitar o valor pago no Planejamento?", r: "O pago vem das parcelas marcadas como pagas em Orçamento e pagamentos. Assim nenhum gasto é contado duas vezes." },

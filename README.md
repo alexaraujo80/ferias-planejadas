@@ -148,9 +148,20 @@ Os planos Organizador e Agência incluem tudo do Família.
 
 **Ativar a Fase 5:** execute `supabase/009_organizador_diferenciais.sql` no SQL Editor e publique. O `vercel.json` já traz as novas rotas (`/v/...`) e libera a câmera para a leitura do QR code. Não há variável nova.
 
+### Day use e viagem por excursão (v1.8.0)
+
+- **Day use** (Cotações > aba Day use): valor por pessoa, regra para crianças, se o valor vira consumação (total, parcial ou não), estrutura oferecida, cardápio com preços, clubes de benefícios aceitos, até 2 fotos (comprimidas para 720 px) e avaliação.
+- **Ranking:** nota de 0 a 100 com preço do dia 35%, estrutura 25%, cardápio 15%, clubes 10% e avaliação 15%. O custo do dia soma a entrada e a comida que passa do crédito de consumação; crianças até 10 anos contam meia porção.
+- **Dias planejados:** informe quantos dias de day use a viagem terá e o app sugere os N melhores, sem repetir lugar. O botão "Levar ao Planejamento" cria ou atualiza o item no orçamento (Passeios e excursões).
+- **Viagem por excursão:** a opção "Excursão" em Como vão viajar abre os dados do organizador, Cadastur, embarque, horários, veículo, poltronas, quarto, o que está incluído, bagagem, documentos e regras de cancelamento. O Dashboard mostra o cartão "Sua excursão".
+- **Comparar excursões:** em Cotações, o tipo "Excursão em grupo" troca a aba Passagens por Excursão (Cadastur, ANTT, guia, tipo de ônibus, comodidades, paradas, roteiro). No comparativo, o critério "Passagens e transporte" avalia o ônibus. Ao selecionar a oferta, os dados vão para a viagem.
+- Arquivos: `supabase/010_day_use.sql`, `src/components/DayUse.jsx`, `src/components/Excursao.jsx`, `src/lib/dayuse.js`, `src/lib/excursao.js`, `src/lib/viagem.test.js`.
+
+**Ativar:** execute `supabase/010_day_use.sql` no SQL Editor. Enquanto a tabela não existir, a aba Day use avisa e o resto do app funciona normalmente.
+
 ### Ativar (uma vez)
 
-1. **Supabase → SQL Editor:** execute, nesta ordem, `supabase/005_organizador.sql`, `006_organizador_vendas.sql`, `007_organizador_pagamentos.sql` `008_organizador_checklist_pagina.sql` e `009_organizador_diferenciais.sql` (depois dos scripts 1 a 4). Podem ser executados de novo sem perder dados.
+1. **Supabase → SQL Editor:** execute, nesta ordem, `supabase/005_organizador.sql`, `006_organizador_vendas.sql`, `007_organizador_pagamentos.sql` `008_organizador_checklist_pagina.sql` `009_organizador_diferenciais.sql` e `010_day_use.sql` (depois dos scripts 1 a 4). Podem ser executados de novo sem perder dados.
 2. **Stripe → Catálogo de produtos:** crie os produtos **Organizador** e **Agência**, cada um com dois preços recorrentes e estas *lookup keys*:
    - `organizador_mensal` (R$ 59,90/mês) e `organizador_anual` (R$ 599/ano)
    - `agencia_mensal` (R$ 129,90/mês) e `agencia_anual` (R$ 1.299/ano)
